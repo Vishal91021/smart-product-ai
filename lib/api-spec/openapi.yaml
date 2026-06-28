@@ -1,22 +1,22 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Smart Product Analyzer AI API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: products
+    description: Product management
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +24,171 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /upload:
+    post:
+      operationId: uploadProduct
+      tags: [products]
+      summary: Upload product image and analyze with AI (multipart/form-data, use fetch directly)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductUploadAck"
+      responses:
+        "201":
+          description: Product analyzed and created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      summary: List all products
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Search by product name or category
+        - name: category
+          in: query
+          schema:
+            type: string
+          description: Filter by category
+        - name: dateFrom
+          in: query
+          schema:
+            type: string
+            format: date
+          description: Filter by date from
+        - name: dateTo
+          in: query
+          schema:
+            type: string
+            format: date
+          description: Filter by date to
+      responses:
+        "200":
+          description: List of products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Get product by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    put:
+      operationId: updateProduct
+      tags: [products]
+      summary: Update product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductUpdate"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      operationId: deleteProduct
+      tags: [products]
+      summary: Delete product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [products]
+      summary: Get dashboard statistics
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+  /products/categories:
+    get:
+      operationId: listCategories
+      tags: [products]
+      summary: List all distinct categories
+      responses:
+        "200":
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
 components:
   schemas:
     HealthStatus:
@@ -33,4 +198,80 @@ components:
           type: string
       required:
         - status
-
+    Product:
+      type: object
+      properties:
+        id:
+          type: integer
+        imageUrl:
+          type: string
+        productName:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        confidenceScore:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+        userId:
+          type: ["string", "null"]
+      required:
+        - id
+        - imageUrl
+        - productName
+        - category
+        - description
+        - confidenceScore
+        - createdAt
+    ProductUploadAck:
+      type: object
+      properties:
+        note:
+          type: string
+      required:
+        - note
+    ProductUpdate:
+      type: object
+      properties:
+        productName:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+    DashboardStats:
+      type: object
+      properties:
+        totalProducts:
+          type: integer
+        recentUploads:
+          type: integer
+        topCategories:
+          type: array
+          items:
+            type: object
+            properties:
+              category:
+                type: string
+              count:
+                type: integer
+            required:
+              - category
+              - count
+        avgConfidence:
+          type: number
+      required:
+        - totalProducts
+        - recentUploads
+        - topCategories
+        - avgConfidence
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
